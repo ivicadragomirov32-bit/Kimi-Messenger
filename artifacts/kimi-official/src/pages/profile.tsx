@@ -16,7 +16,7 @@ export default function Profile() {
   const { toast } = useToast();
 
   const { data: user, isLoading } = useGetUserById(userId, {
-    query: { enabled: !!userId }
+    query: { enabled: !!userId } as any
   });
   
   const { data: currentUser } = useGetMe();

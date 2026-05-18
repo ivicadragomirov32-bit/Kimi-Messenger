@@ -20,7 +20,7 @@ export default function Friends() {
   const { data: friends, isLoading: isFriendsLoading } = useGetFriends();
   const { data: requests, isLoading: isRequestsLoading } = useGetFriendRequests();
   const { data: searchResults, isLoading: isSearchLoading } = useSearchUsers({ q: debouncedQuery }, {
-    query: { enabled: debouncedQuery.length > 2 }
+    query: { enabled: debouncedQuery.length > 2 } as any
   });
 
   const sendRequest = useSendFriendRequest();

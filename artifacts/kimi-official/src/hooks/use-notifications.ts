@@ -2,11 +2,11 @@ import { useGetFriendRequests, useGetConversations } from "@workspace/api-client
 
 export function useNotifications() {
   const { data: requests } = useGetFriendRequests({
-    query: { refetchInterval: 10000 }
+    query: { refetchInterval: 10000 } as any
   });
   
   const { data: conversations } = useGetConversations({
-    query: { refetchInterval: 5000 }
+    query: { refetchInterval: 5000 } as any
   });
 
   const friendRequestCount = requests?.received?.length ?? 0;

@@ -58,14 +58,14 @@ export default function Chat() {
   const { data: conversations, isLoading: isConvosLoading } = useGetConversations({
     query: {
       refetchInterval: 5000
-    }
+    } as any
   });
 
   const { data: messages, isLoading: isMessagesLoading } = useListMessages(activeConversationId as number, {
     query: {
       enabled: !!activeConversationId,
       refetchInterval: 3000
-    }
+    } as any
   });
 
   const sendMessageMutation = useSendMessage();
