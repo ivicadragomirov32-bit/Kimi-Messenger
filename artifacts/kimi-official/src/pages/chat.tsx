@@ -1,19 +1,59 @@
 import { useState, useEffect, useRef } from "react";
-import { useGetConversations, useListMessages, useSendMessage, useGetMe, getListMessagesQueryKey, getGetConversationsQueryKey } from "@workspace/api-client-react";
+import { useGetConversations, useListMessages, useSendMessage, useGetMe, getListMessagesQueryKey, getGetConversationsQueryKey, useCreateConversation } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Send, Menu, MessageCircle, Smile } from "lucide-react";
+import { Search, Send, Menu, MessageCircle, Smile, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
+
+function TypingIndicator() {
+  return (
+    <div className="flex items-center gap-2 mt-2">
+      <div className="bg-card border rounded-2xl rounded-tl-sm px-4 py-3 flex gap-1.5 items-center">
+        {[0, 1, 2].map(i => (
+          <motion.div
+            key={i}
+            className="w-2 h-2 bg-muted-foreground/60 rounded-full"
+            animate={{ y: [0, -4, 0] }}
+            transition={{ duration: 0.6, repeat: Infinity, delay: i * 0.15 }}
+          />
+        ))}
+      </div>
+      <span className="text-xs text-muted-foreground">typing...</span>
+    </div>
+  );
+}
+
+const EMOJI_CATEGORIES = [
+  { name: "Smileys", emojis: ["😀", "😂", "😍", "🥰", "😎", "😭", "😤", "🤔", "😴", "🥳"] },
+  { name: "Gestures", emojis: ["👍", "👎", "❤️", "🔥", "💯", "🎉", "✨", "👋", "🙏", "💪"] },
+  { name: "Nature", emojis: ["🌟", "⭐", "🌈", "🌸", "🍀", "🌙", "☀️", "🌊", "🦋", "🐶"] },
+  { name: "Food", emojis: ["🍕", "🍔", "🍜", "🍰", "🍺", "🎂", "🍎", "🍉", "🍓", "☕"] },
+];
+
+const QUICK_REACTIONS = ["👍", "❤️", "😂", "😮", "😢"];
+
+const isImageUrl = (url: string) => /^https?:\/\/.+\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url);
 
 export default function Chat() {
   const { data: currentUser } = useGetMe();
   const [activeConversationId, setActiveConversationId] = useState<number | null>(null);
   const [message, setMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
+  const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [isTyping, setIsTyping] = useState(false);
+  const [reactions, setReactions] = useState<Map<number, {emoji: string; count: number}[]>>(new Map());
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const previousMessageCount = useRef<number>(0);
   const queryClient = useQueryClient();
+  const createConversationMutation = useCreateConversation();
+
+  useEffect(() => {
+    if ("Notification" in window && Notification.permission !== "denied") {
+      Notification.requestPermission();
+    }
+  }, []);
 
   const { data: conversations, isLoading: isConvosLoading } = useGetConversations({
     query: {
@@ -34,7 +74,20 @@ export default function Chat() {
     if (messagesEndRef.current) {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
-  }, [messages]);
+    
+    if (messages && messages.length > 0) {
+      const newMsg = messages[messages.length - 1];
+      if (messages.length > previousMessageCount.current && previousMessageCount.current > 0) {
+        if ("Notification" in window && Notification.permission === "granted" && document.hidden && newMsg.senderId !== currentUser?.id) {
+          new Notification(`New message from ${newMsg.sender?.displayName}`, {
+            body: newMsg.content.substring(0, 100),
+            icon: "/favicon.svg"
+          });
+        }
+      }
+      previousMessageCount.current = messages.length;
+    }
+  }, [messages, currentUser?.id]);
 
   // Select first conversation if none selected
   useEffect(() => {
@@ -54,9 +107,59 @@ export default function Chat() {
           setMessage("");
           queryClient.invalidateQueries({ queryKey: getListMessagesQueryKey(activeConversationId) });
           queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+          
+          if (partner?.displayName === "Kimi Bot") {
+            setIsTyping(true);
+            setTimeout(() => setIsTyping(false), 3500);
+          }
         }
       }
     );
+  };
+
+  const handleReact = async (msgId: number, emoji: string) => {
+    if (!activeConversationId) return;
+    const token = localStorage.getItem("kimi_token");
+    
+    // Optimistic update
+    setReactions(prev => {
+      const newReactions = new Map(prev);
+      const msgReactions = newReactions.get(msgId) || [];
+      const existing = msgReactions.find(r => r.emoji === emoji);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        msgReactions.push({ emoji, count: 1 });
+      }
+      newReactions.set(msgId, [...msgReactions]);
+      return newReactions;
+    });
+
+    try {
+      await fetch(`/api/conversations/${activeConversationId}/messages/${msgId}/react`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${token}` },
+        body: JSON.stringify({ emoji })
+      });
+    } catch (e) {
+      console.error("Failed to react to message");
+    }
+  };
+
+  const handleStartBotChat = async () => {
+    try {
+      const token = localStorage.getItem("kimi_token");
+      const botRes = await fetch("/api/bot/info", { headers: { Authorization: `Bearer ${token}` } });
+      const bot = await botRes.json();
+      createConversationMutation.mutate({ data: { userId: bot.id } }, {
+        onSuccess: (conv) => {
+          setActiveConversationId(conv.id);
+          queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+        }
+      });
+    } catch (e) {
+      console.error("Failed to start bot chat", e);
+    }
   };
 
   const activeConversation = conversations?.find(c => c.id === activeConversationId);
@@ -222,7 +325,26 @@ export default function Chat() {
                               </div>
                             )}
                             
-                            <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[75%]`}>
+                            <div className={`flex flex-col ${isMe ? 'items-end' : 'items-start'} max-w-[75%] group relative`}>
+                              <AnimatePresence>
+                                <motion.div 
+                                  className={`absolute ${isMe ? '-left-12 -top-8' : '-right-12 -top-8'} bg-card border shadow-lg rounded-full px-2 py-1 gap-1 hidden group-hover:flex z-10`}
+                                  initial={{ opacity: 0, scale: 0.8 }}
+                                  animate={{ opacity: 1, scale: 1 }}
+                                  exit={{ opacity: 0, scale: 0.8 }}
+                                >
+                                  {QUICK_REACTIONS.map(emoji => (
+                                    <button 
+                                      key={emoji} 
+                                      onClick={() => handleReact(msg.id, emoji)}
+                                      className="hover:scale-125 transition-transform text-base"
+                                    >
+                                      {emoji}
+                                    </button>
+                                  ))}
+                                </motion.div>
+                              </AnimatePresence>
+
                               <div 
                                 className={`px-4 py-2.5 shadow-sm ${
                                   isMe 
@@ -230,28 +352,85 @@ export default function Chat() {
                                     : 'bg-card border rounded-2xl rounded-tl-sm'
                                 }`}
                               >
-                                <p className="text-[15px] leading-relaxed break-words">{msg.content}</p>
+                                {isImageUrl(msg.content) ? (
+                                  <img 
+                                    src={msg.content} 
+                                    alt="User upload" 
+                                    className="max-w-xs rounded-xl mt-1 shadow-sm object-cover" 
+                                    onError={(e) => { e.currentTarget.style.display='none'; }} 
+                                  />
+                                ) : (
+                                  <p className="text-[15px] leading-relaxed break-words">{msg.content}</p>
+                                )}
                               </div>
-                              {!isSameSenderAsNext || isNewTimeGroup ? (
-                                <span className="text-[11px] text-muted-foreground/70 mt-1.5 px-1 font-medium">
-                                  {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                </span>
-                              ) : null}
+                              
+                              <div className="flex items-center gap-1 mt-1 flex-wrap-reverse">
+                                {reactions.get(msg.id)?.map(r => (
+                                  <span key={r.emoji} className="bg-secondary border text-xs px-1.5 py-0.5 rounded-full cursor-pointer hover:bg-accent flex items-center gap-1">
+                                    {r.emoji} <span className="text-[10px]">{r.count}</span>
+                                  </span>
+                                ))}
+                                {(!isSameSenderAsNext || isNewTimeGroup) && (
+                                  <span className="text-[11px] text-muted-foreground/70 px-1 font-medium">
+                                    {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </motion.div>
                         </div>
                       );
                     })}
                   </AnimatePresence>
+                  {isTyping && <TypingIndicator />}
                   <div ref={messagesEndRef} className="h-2" />
                 </div>
               )}
             </div>
 
             {/* Input Area */}
-            <div className="p-4 bg-background shrink-0">
+            <div className="p-4 bg-background shrink-0 relative">
+              <AnimatePresence>
+                {showEmojiPicker && (
+                  <motion.div 
+                    initial={{ opacity: 0, scale: 0.95, y: 8 }} 
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.95, y: 8 }}
+                    className="absolute bottom-full mb-2 left-4 z-50 rounded-2xl bg-card border shadow-xl p-3 w-72"
+                  >
+                    <div className="max-h-64 overflow-y-auto pr-2 space-y-4">
+                      {EMOJI_CATEGORIES.map(cat => (
+                        <div key={cat.name}>
+                          <p className="text-xs font-semibold text-muted-foreground mb-1">{cat.name}</p>
+                          <div className="grid grid-cols-5 gap-1">
+                            {cat.emojis.map(emoji => (
+                              <button 
+                                key={emoji} 
+                                type="button"
+                                className="w-8 h-8 flex items-center justify-center text-xl hover:bg-secondary rounded-lg transition-colors"
+                                onClick={() => {
+                                  setMessage(prev => prev + emoji);
+                                  setShowEmojiPicker(false);
+                                }}
+                              >
+                                {emoji}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
               <form onSubmit={handleSendMessage} className="flex gap-2 items-center bg-card border shadow-sm p-2 rounded-full focus-within:ring-2 focus-within:ring-primary/20 focus-within:border-primary/50 transition-all max-w-4xl mx-auto">
-                <Button type="button" variant="ghost" size="icon" className="rounded-full shrink-0 text-muted-foreground hover:text-primary">
+                <Button 
+                  type="button" 
+                  variant="ghost" 
+                  size="icon" 
+                  className="rounded-full shrink-0 text-muted-foreground hover:text-primary"
+                  onClick={() => setShowEmojiPicker(!showEmojiPicker)}
+                >
                   <Smile className="w-5 h-5" />
                 </Button>
                 <Input 
@@ -281,6 +460,10 @@ export default function Chat() {
               <h3 className="text-2xl font-bold text-foreground">Your Messages</h3>
               <p className="text-lg">Select a conversation to start chatting</p>
             </div>
+            <Button onClick={handleStartBotChat} variant="outline" className="mt-4 gap-2 rounded-full">
+              <Sparkles className="w-4 h-4" />
+              Chat with Kimi Bot
+            </Button>
           </div>
         )}
       </div>

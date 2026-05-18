@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db } from "@workspace/db";
 import { usersTable, conversationsTable, conversationParticipantsTable, messagesTable } from "@workspace/db";
+import { sendBotReply } from "./bot";
 import { eq, and, or, desc, inArray } from "drizzle-orm";
 import { requireAuth, formatUserPublic } from "../middlewares/auth";
 
@@ -283,6 +284,17 @@ router.post("/conversations/:conversationId/messages", requireAuth, async (req, 
     isDeleted: msg.isDeleted,
     createdAt: msg.createdAt.toISOString(),
   });
+
+  // Check if any participant is the bot, trigger async reply
+  const allParticipants = await db
+    .select({ userId: conversationParticipantsTable.userId })
+    .from(conversationParticipantsTable)
+    .where(eq(conversationParticipantsTable.conversationId, conversationId));
+
+  const botUser = await db.select().from(usersTable).where(eq(usersTable.email, "kimibot@kimi.internal")).limit(1);
+  if (botUser.length > 0 && allParticipants.some(p => p.userId === botUser[0]!.id) && userId !== botUser[0]!.id) {
+    sendBotReply(conversationId).catch(() => {});
+  }
 });
 
 router.delete("/conversations/:conversationId/messages/:messageId", requireAuth, async (req, res) => {

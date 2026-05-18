@@ -12,6 +12,7 @@ import Chat from "@/pages/chat";
 import Friends from "@/pages/friends";
 import Admin from "@/pages/admin";
 import Profile from "@/pages/profile";
+import Settings from "@/pages/settings";
 
 const queryClient = new QueryClient();
 
@@ -47,6 +48,9 @@ function Router() {
       </Route>
       <Route path="/friends">
         <ProtectedRoute component={Friends} />
+      </Route>
+      <Route path="/settings">
+        <ProtectedRoute component={Settings} />
       </Route>
       <Route path="/admin">
         <ProtectedRoute component={Admin} adminOnly={true} />

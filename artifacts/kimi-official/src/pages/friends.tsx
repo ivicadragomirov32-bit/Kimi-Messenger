@@ -1,13 +1,13 @@
 import { useState } from "react";
-import { useGetFriends, useGetFriendRequests, useSearchUsers, useSendFriendRequest, useAcceptFriendRequest, useRejectFriendRequest, useRemoveFriend, getGetFriendsQueryKey, getGetFriendRequestsQueryKey, getSearchUsersQueryKey } from "@workspace/api-client-react";
+import { useGetFriends, useGetFriendRequests, useSearchUsers, useSendFriendRequest, useAcceptFriendRequest, useRejectFriendRequest, useRemoveFriend, getGetFriendsQueryKey, getGetFriendRequestsQueryKey, getSearchUsersQueryKey, useCreateConversation, getGetConversationsQueryKey } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Search, UserPlus, UserMinus, Check, X, Users as UsersIcon } from "lucide-react";
+import { Search, UserPlus, UserMinus, Check, X, Users as UsersIcon, MessageSquare } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Friends() {
@@ -15,6 +15,7 @@ export default function Friends() {
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const [, setLocation] = useLocation();
 
   const { data: friends, isLoading: isFriendsLoading } = useGetFriends();
   const { data: requests, isLoading: isRequestsLoading } = useGetFriendRequests();
@@ -26,6 +27,7 @@ export default function Friends() {
   const acceptRequest = useAcceptFriendRequest();
   const rejectRequest = useRejectFriendRequest();
   const removeFriend = useRemoveFriend();
+  const createConversation = useCreateConversation();
 
   const handleSearchChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setSearchQuery(e.target.value);
@@ -67,6 +69,15 @@ export default function Friends() {
       onSuccess: () => {
         toast({ title: "Friend removed." });
         queryClient.invalidateQueries({ queryKey: getGetFriendsQueryKey() });
+      }
+    });
+  };
+
+  const handleMessage = (userId: number) => {
+    createConversation.mutate({ data: { userId } }, {
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: getGetConversationsQueryKey() });
+        setLocation("/");
       }
     });
   };
@@ -130,14 +141,24 @@ export default function Friends() {
                             <p className="text-sm text-muted-foreground font-medium">@{friend.username}</p>
                           </div>
                         </Link>
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          onClick={() => handleRemove(friend.id)} 
-                          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all rounded-full"
-                        >
-                          <UserMinus className="w-5 h-5" />
-                        </Button>
+                        <div className="flex items-center gap-1">
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => handleMessage(friend.id)} 
+                            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-primary hover:bg-primary/10 transition-all rounded-full"
+                          >
+                            <MessageSquare className="w-5 h-5" />
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => handleRemove(friend.id)} 
+                            className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-all rounded-full"
+                          >
+                            <UserMinus className="w-5 h-5" />
+                          </Button>
+                        </div>
                       </motion.div>
                     ))}
                   </AnimatePresence>

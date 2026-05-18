@@ -84,7 +84,11 @@ export default function Profile() {
             transition={{ delay: 0.2 }}
             className="flex gap-3 mb-6"
           >
-            {!isMe && (
+            {isMe ? (
+              <Button size="lg" variant="outline" className="rounded-xl px-6 font-semibold shadow-sm" onClick={() => setLocation("/settings")}>
+                Edit Profile
+              </Button>
+            ) : (
               <>
                 <Button size="lg" className="rounded-xl px-6 font-semibold shadow-xl shadow-primary/20 bg-gradient-to-r from-primary to-purple-500 hover:from-primary/90 hover:to-purple-500/90" onClick={handleMessage} disabled={createConversation.isPending}>
                   <MessageCircle className="w-5 h-5 mr-2" />

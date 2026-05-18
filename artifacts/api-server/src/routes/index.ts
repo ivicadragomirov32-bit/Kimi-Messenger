@@ -5,6 +5,8 @@ import usersRouter from "./users";
 import friendsRouter from "./friends";
 import conversationsRouter from "./conversations";
 import adminRouter from "./admin";
+import profileRouter from "./profile";
+import botRouter from "./bot";
 
 const router: IRouter = Router();
 
@@ -14,5 +16,7 @@ router.use(usersRouter);
 router.use(friendsRouter);
 router.use(conversationsRouter);
 router.use(adminRouter);
+router.use(profileRouter);
+router.use(botRouter);
 
 export default router;

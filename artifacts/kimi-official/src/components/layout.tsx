@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Users, Shield, LogOut, Moon, Sun } from "lucide-react";
+import { MessageSquare, Users, Shield, LogOut, Moon, Sun, Settings } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLogout } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -58,6 +58,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
             label="Friends"
             active={location.startsWith("/friends")} 
             badge={friendRequestCount}
+          />
+          <NavItem 
+            href="/settings" 
+            icon={<Settings className="w-5 h-5" />} 
+            label="Settings"
+            active={location.startsWith("/settings")} 
           />
           {user.role === "admin" && (
             <NavItem 
