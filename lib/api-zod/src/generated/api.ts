@@ -51,6 +51,7 @@ export const LoginResponse = zod.object({
   "role": zod.enum(['user', 'admin']),
   "isBanned": zod.boolean(),
   "bio": zod.string().nullish(),
+  "mood": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 }),
   "token": zod.string()
@@ -77,6 +78,7 @@ export const GetMeResponse = zod.object({
   "role": zod.enum(['user', 'admin']),
   "isBanned": zod.boolean(),
   "bio": zod.string().nullish(),
+  "mood": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 
@@ -432,6 +434,7 @@ export const GetAdminUsersResponse = zod.object({
   "role": zod.enum(['user', 'admin']),
   "isBanned": zod.boolean(),
   "bio": zod.string().nullish(),
+  "mood": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })),
   "total": zod.number(),
@@ -462,6 +465,7 @@ export const UpdateAdminUserResponse = zod.object({
   "role": zod.enum(['user', 'admin']),
   "isBanned": zod.boolean(),
   "bio": zod.string().nullish(),
+  "mood": zod.string().nullish(),
   "createdAt": zod.coerce.date()
 })
 

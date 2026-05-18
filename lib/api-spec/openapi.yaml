@@ -522,6 +522,8 @@ components:
           type: boolean
         bio:
           type: ["string", "null"]
+        mood:
+          type: ["string", "null"]
         createdAt:
           type: string
           format: date-time

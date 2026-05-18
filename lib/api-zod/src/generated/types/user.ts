@@ -18,5 +18,7 @@ export interface User {
   isBanned: boolean;
   /** @nullable */
   bio?: string | null;
+  /** @nullable */
+  mood?: string | null;
   createdAt: Date;
 }

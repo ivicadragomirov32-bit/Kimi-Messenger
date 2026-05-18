@@ -1,6 +1,6 @@
 import { ReactNode } from "react";
 import { Link, useLocation } from "wouter";
-import { MessageSquare, Users, Shield, LogOut, Moon, Sun, Settings, Newspaper } from "lucide-react";
+import { MessageSquare, Users, Shield, LogOut, Moon, Sun, Settings, Newspaper, BookMarked } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { useLogout } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -57,6 +57,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
             icon={<Newspaper className="w-5 h-5" />} 
             label="Feed"
             active={location.startsWith("/feed")} 
+          />
+          <NavItem 
+            href="/notes" 
+            icon={<BookMarked className="w-5 h-5" />} 
+            label="Notes"
+            active={location.startsWith("/notes")} 
           />
           <NavItem 
             href="/friends" 

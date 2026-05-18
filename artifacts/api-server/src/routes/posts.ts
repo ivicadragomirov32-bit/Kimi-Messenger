@@ -2,7 +2,7 @@ import { Router } from "express";
 import { db } from "@workspace/db";
 import {
   postsTable, storiesTable, postCommentsTable, postLikesTable,
-  storyViewsTable, usersTable, friendshipsTable,
+  storyViewsTable, usersTable, friendshipsTable, savedPostsTable,
 } from "@workspace/db";
 import { eq, and, desc, inArray, sql } from "drizzle-orm";
 import { requireAuth, formatUserPublic } from "../middlewares/auth";
@@ -35,14 +35,23 @@ async function enrichPost(post: typeof postsTable.$inferSelect, currentUserId: n
     })
   );
 
+  const saved = await db.select().from(savedPostsTable)
+    .where(and(eq(savedPostsTable.postId, post.id), eq(savedPostsTable.userId, currentUserId)))
+    .limit(1);
+
   return {
     id: post.id,
     content: post.content,
     imageUrl: post.imageUrl,
+    songTitle: post.songTitle,
+    songArtist: post.songArtist,
+    songUrl: post.songUrl,
+    songCoverUrl: post.songCoverUrl,
     createdAt: post.createdAt.toISOString(),
     author: author ? formatUserPublic(author) : null,
     likeCount: likes.length,
     likedByMe: likes.some(l => l.userId === currentUserId),
+    savedByMe: saved.length > 0,
     commentCount: enrichedComments.length,
     recentComments: enrichedComments.reverse(),
   };
@@ -86,16 +95,60 @@ router.post("/posts", requireAuth, async (req, res) => {
   const userId = req.user!.id;
   const content = String(req.body.content ?? "").trim();
   const imageUrl = req.body.imageUrl ? String(req.body.imageUrl).trim() : null;
+  const songTitle = req.body.songTitle ? String(req.body.songTitle).trim() : null;
+  const songArtist = req.body.songArtist ? String(req.body.songArtist).trim() : null;
+  const songUrl = req.body.songUrl ? String(req.body.songUrl).trim() : null;
+  const songCoverUrl = req.body.songCoverUrl ? String(req.body.songCoverUrl).trim() : null;
 
-  if (!content && !imageUrl) {
-    res.status(400).json({ error: "Content or image required" });
+  if (!content && !imageUrl && !songTitle) {
+    res.status(400).json({ error: "Content, image, or song required" });
     return;
   }
 
-  const [post] = await db.insert(postsTable).values({ userId, content: content || "", imageUrl }).returning();
+  const [post] = await db.insert(postsTable).values({
+    userId, content: content || "", imageUrl, songTitle, songArtist, songUrl, songCoverUrl
+  }).returning();
   if (!post) { res.status(500).json({ error: "Failed to create post" }); return; }
 
   res.status(201).json(await enrichPost(post, userId));
+});
+
+// POST /posts/:postId/save  — toggle saved
+router.post("/posts/:postId/save", requireAuth, async (req, res) => {
+  const userId = req.user!.id;
+  const postId = Number(req.params.postId);
+
+  const existing = await db.select().from(savedPostsTable)
+    .where(and(eq(savedPostsTable.postId, postId), eq(savedPostsTable.userId, userId)))
+    .limit(1);
+
+  if (existing.length > 0) {
+    await db.delete(savedPostsTable).where(and(eq(savedPostsTable.postId, postId), eq(savedPostsTable.userId, userId)));
+    res.json({ saved: false });
+  } else {
+    await db.insert(savedPostsTable).values({ postId, userId }).onConflictDoNothing();
+    res.json({ saved: true });
+  }
+});
+
+// GET /posts/saved — my saved posts
+router.get("/posts/saved", requireAuth, async (req, res) => {
+  const userId = req.user!.id;
+  const savedRows = await db.select().from(savedPostsTable)
+    .where(eq(savedPostsTable.userId, userId))
+    .orderBy(desc(savedPostsTable.savedAt));
+
+  const posts = await Promise.all(
+    savedRows.map(async (s) => {
+      const [post] = await db.select().from(postsTable)
+        .where(and(eq(postsTable.id, s.postId), eq(postsTable.isDeleted, false)))
+        .limit(1);
+      if (!post) return null;
+      return enrichPost(post, userId);
+    })
+  );
+
+  res.json(posts.filter(Boolean));
 });
 
 // DELETE /posts/:postId

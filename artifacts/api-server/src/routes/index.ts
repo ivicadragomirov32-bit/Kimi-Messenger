@@ -8,6 +8,7 @@ import adminRouter from "./admin";
 import profileRouter from "./profile";
 import botRouter from "./bot";
 import postsRouter from "./posts";
+import notesRouter from "./notes";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(adminRouter);
 router.use(profileRouter);
 router.use(botRouter);
 router.use(postsRouter);
+router.use(notesRouter);
 
 export default router;

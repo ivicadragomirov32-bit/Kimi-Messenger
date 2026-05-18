@@ -12,6 +12,7 @@ export const usersTable = pgTable("users", {
   displayName: text("display_name").notNull(),
   avatarUrl: text("avatar_url"),
   bio: text("bio"),
+  mood: text("mood"),
   role: roleEnum("role").notNull().default("user"),
   isBanned: boolean("is_banned").notNull().default(false),
   isOnline: boolean("is_online").notNull().default(false),

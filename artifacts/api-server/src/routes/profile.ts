@@ -43,6 +43,17 @@ router.patch("/users/me/status", requireAuth, async (req, res) => {
   res.json({ message: "Status updated" });
 });
 
+router.patch("/users/me/mood", requireAuth, async (req, res) => {
+  const userId = req.user!.id;
+  const mood = req.body.mood != null ? String(req.body.mood).trim().slice(0, 100) : null;
+  const [user] = await db.update(usersTable)
+    .set({ mood: mood || null })
+    .where(eq(usersTable.id, userId))
+    .returning();
+  if (!user) { res.status(404).json({ error: "User not found" }); return; }
+  res.json(formatUser(user));
+});
+
 router.post("/conversations/:conversationId/messages/:messageId/react", requireAuth, async (req, res) => {
   const userId = req.user!.id;
   const conversationId = Number(req.params.conversationId);

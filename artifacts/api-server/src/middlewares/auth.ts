@@ -83,6 +83,7 @@ export function formatUser(user: {
   displayName: string;
   avatarUrl: string | null;
   bio: string | null;
+  mood: string | null;
   role: "user" | "admin";
   isBanned: boolean;
   createdAt: Date;
@@ -94,6 +95,7 @@ export function formatUser(user: {
     displayName: user.displayName,
     avatarUrl: user.avatarUrl,
     bio: user.bio,
+    mood: user.mood,
     role: user.role,
     isBanned: user.isBanned,
     createdAt: user.createdAt.toISOString(),
