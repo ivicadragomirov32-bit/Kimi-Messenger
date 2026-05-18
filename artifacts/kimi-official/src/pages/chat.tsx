@@ -3,7 +3,7 @@ import { useGetConversations, useListMessages, useSendMessage, useGetMe, getList
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Search, Send, Menu } from "lucide-react";
+import { Search, Send, Menu, MessageCircle } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 
 export default function Chat() {
